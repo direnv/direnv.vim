@@ -92,16 +92,18 @@ function! direnv#export_core() abort
     return
   endif
 
+  " Prevent spawning multiple concurrent jobs
+  if s:job_status.running
+    return
+  endif
+
   let l:cmd = [s:direnv_cmd, 'export', 'vim']
   if has('nvim')
+    let s:job_status.running = 1
+    call direnv#job_status_reset()
     call jobstart(l:cmd, s:job)
   elseif has('job') && has('channel')
-    if !has('timers')
-      if s:job_status.running
-        return
-      endif
-      let s:job_status.running = 1
-    endif
+    let s:job_status.running = 1
     call direnv#job_status_reset()
     call job_start(l:cmd, s:job)
   else
@@ -126,10 +128,8 @@ if has('timers')
     call timer_stop(self.id)
     if self.counter < s:direnv_max_wait
       let self.counter = self.counter + 1
-      let self.id = timer_start(s:direnv_interval, self.call)
-    else
-      call self.call()
     endif
+    let self.id = timer_start(s:direnv_interval, self.call)
   endfunction
 else
   function! s:export_debounced.do()
